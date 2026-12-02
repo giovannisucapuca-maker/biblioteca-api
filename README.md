@@ -4,7 +4,9 @@ API RESTful desarrollada con **Java 17 + Spring Boot 3** para administrar libros
 
 > Proyecto de la unidad didáctica *Desarrollo de los Componentes del Negocio* — Escuela de Tecnología, Zegel.
 
-**Integrantes:** _(nombre 1)_, _(nombre 2)_, _(nombre 3)_
+**Docente:** Luis Alexander Mechán Timaná · **Programa:** Gestión de Sistemas de Información
+
+**Integrantes:** Jackelinne Pazo Pazo, Jhon Villarreal Caleni, Giovanni Sucapuca Hancco, Karen Sandoval Purizaca
 
 ---
 
@@ -13,7 +15,7 @@ API RESTful desarrollada con **Java 17 + Spring Boot 3** para administrar libros
 2. [Stack tecnológico](#-stack-tecnológico)
 3. [Arquitectura](#-arquitectura)
 4. [Modelo de datos](#-modelo-de-datos)
-5. [Instalación y ejecución](#-instalación-y-ejecución)
+5. [Instalación y ejecución (paso a paso)](#-instalación-y-ejecución)
 6. [Credenciales de demostración](#-credenciales-de-demostración)
 7. [Seguridad JWT y roles](#-seguridad-jwt-y-roles)
 8. [Endpoints](#-endpoints)
@@ -22,6 +24,7 @@ API RESTful desarrollada con **Java 17 + Spring Boot 3** para administrar libros
 11. [Reglas de negocio](#-reglas-de-negocio)
 12. [Pruebas](#-pruebas)
 13. [Estructura del proyecto](#-estructura-del-proyecto)
+14. [Solución de problemas](#-solución-de-problemas)
 
 ---
 
@@ -101,29 +104,98 @@ Diagrama en imagen: [`docs/diagrama_entidades.png`](docs/diagrama_entidades.png)
 
 ## 🚀 Instalación y ejecución
 
+Hay **dos formas** de ejecutarlo. Elige **una**. La **Opción 1 (Docker)** es la más simple porque no requiere instalar Java, Maven ni PostgreSQL.
+
 ### Requisitos
-- **JDK 17+**, **Maven 3.9+** y **Docker** (o un PostgreSQL local).
+| Opción | Necesitas |
+|---|---|
+| **1. Docker** | Solo **Docker Desktop** (con `docker compose`) y Git |
+| **2. Local (sin Docker)** | **JDK 17**, **Maven 3.9+**, **PostgreSQL 16 o superior** y Git |
 
-### Opción A — Base de datos con Docker + app local (recomendada para desarrollo)
+Comprobar versiones (opción 2): `java -version` (debe decir 17), `mvn -version`, `psql --version`.
+
+### Paso 0 — Obtener el código
 ```bash
-git clone <URL-DEL-REPOSITORIO>
+git clone https://github.com/giovannisucapuca-maker/biblioteca-api.git
 cd biblioteca-api
-
-# 1. Levantar PostgreSQL
-docker compose up -d db
-
-# 2. Ejecutar la API
-mvn spring-boot:run
 ```
 
-### Opción B — Todo con Docker
+### Opción 1 — Todo con Docker (recomendada, sin configurar nada)
 ```bash
 docker compose up --build
 ```
+- Levanta PostgreSQL y la API juntos; la base `biblioteca` se crea sola.
+- La primera vez tarda unos minutos (descarga imágenes y compila).
+- Está lista cuando aparece **`Started BibliotecaApplication`** en la consola.
+- Para detenerla: `Ctrl + C` y luego `docker compose down`.
 
-### Opción C — PostgreSQL local sin Docker
-1. Crear la base: `CREATE DATABASE biblioteca;`
-2. Ajustar variables de entorno si es necesario (ver tabla) y ejecutar `mvn spring-boot:run`.
+### Opción 2 — Sin Docker (PostgreSQL instalado en el equipo)
+
+**Paso 1. Crear la base de datos** (la aplicación **no** la crea sola; sin este paso falla el arranque):
+```bash
+psql -U postgres -h localhost -c "CREATE DATABASE biblioteca;"
+```
+Te pedirá la contraseña del usuario `postgres` de tu PostgreSQL.
+
+**Paso 2. Indicar la contraseña de PostgreSQL.** Por defecto la aplicación usa la contraseña `postgres`. Si la tuya es distinta, **debes** definirla:
+
+| Sistema | Comando |
+|---|---|
+| Windows (cmd) | `set "DB_PASSWORD=tu_contraseña"` |
+| Windows (PowerShell) | `$env:DB_PASSWORD="tu_contraseña"` |
+| Linux / macOS | `export DB_PASSWORD=tu_contraseña` |
+
+> Estas variables valen solo para la ventana actual. Si abres otra terminal, vuelve a definirlas.
+> Si no usas el usuario `postgres`, define también `DB_USER`.
+
+**Paso 3. Compilar y ejecutar.** Desde la carpeta que contiene `pom.xml`:
+```bash
+mvn clean package -DskipTests
+java -jar target/biblioteca-api-1.0.0.jar
+```
+(En Windows: `java -jar target\biblioteca-api-1.0.0.jar`.)
+
+Alternativa: `mvn spring-boot:run`. Si falla con `ClassNotFoundException`, usa el `java -jar` de arriba; suele pasar cuando la ruta de la carpeta contiene tildes o caracteres especiales (por ejemplo `4º Ciclo`).
+
+Está lista cuando aparecen estas líneas en la consola:
+```
+Started BibliotecaApplication in ... seconds
+Datos de demostración cargados
+```
+**Deja esa ventana abierta**: si la cierras, la API se detiene.
+
+### Paso final — Verificar que funciona (ambas opciones)
+1. Abrir **Swagger UI**: <http://localhost:8080/swagger-ui.html>
+2. Ejecutar **`POST /api/auth/login`** (Try it out) con:
+   ```json
+   { "email": "admin@biblioteca.edu", "password": "Admin123!" }
+   ```
+3. Copiar el valor de `accessToken` (sin comillas), pulsar el botón **Authorize** (arriba a la derecha), pegarlo y confirmar.
+4. Probar `GET /api/libros`: debe responder **200** con el catálogo de ejemplo.
+
+> Abrir `http://localhost:8080/` sin token muestra un **401** en JSON: es normal, la raíz no es un endpoint público. Usa `/swagger-ui.html`.
+> El access token dura **15 minutos**; si aparece 401 «token expirado», repite el login y vuelve a pulsar Authorize.
+> Si tu navegador traduce la página al español, puede alterar los códigos que muestra Swagger. Usa «Mostrar original».
+
+### Flujo rápido de prueba (en Swagger, como ADMIN)
+| Paso | Endpoint | Cuerpo |
+|---|---|---|
+| 1 | `POST /api/libros` | `{"isbn":"9780132350884","titulo":"Clean Code","autor":"Robert C. Martin","anioPublicacion":2008,"categoriaId":1,"ejemplaresTotales":3}` |
+| 2 | `POST /api/auth/registro` | `{"nombre":"Carla","apellido":"Quispe","email":"carla@correo.com","password":"Clave1234"}` |
+| 3 | `GET /api/usuarios` y `GET /api/libros` | Anotar el `id` del usuario y del libro |
+| 4 | `POST /api/prestamos` | `{"usuarioId":<id>,"libroId":<id>,"diasPrestamo":7}` → **201** |
+| 5 | `PUT /api/prestamos/{id}/devolucion` | Sin cuerpo → **200**, estado `DEVUELTO` |
+| 6 | Repetir el paso 5 | **409** (ya devuelto) |
+
+> Cuidado: Swagger rellena los ejemplos con `0` en `categoriaId`, `usuarioId` y `libroId`. Cámbialos por ids reales.
+> Como **USUARIO** (`usuario@biblioteca.edu` / `Usuario123`): `GET /api/prestamos/mi-historial` → 200; `GET /api/usuarios` o `POST /api/libros` → **403**.
+
+### ¿Dónde se guardan los datos?
+En la base **PostgreSQL** `biblioteca` (tablas `usuarios`, `roles`, `usuario_rol`, `categorias`, `libros`, `prestamos`, `refresh_tokens`). Las tablas las crea Hibernate al arrancar y los datos **persisten** entre reinicios. Para consultarlos:
+```bash
+psql -U postgres -h localhost -d biblioteca -c "SELECT id, titulo, ejemplares_disponibles FROM libros;"
+```
+(Con Docker: `docker exec -it biblioteca-db psql -U postgres -d biblioteca`.)
 
 ### Variables de entorno (todas opcionales; hay valores por defecto para desarrollo)
 | Variable | Por defecto | Descripción |
@@ -295,7 +367,8 @@ mvn test
 
 ### Postman
 1. Importar `postman/Biblioteca_API.postman_collection.json`.
-2. Con la API en ejecución, abrir **Collection Runner** y ejecutar la colección completa **en orden** (6 carpetas, 38 peticiones con tests automáticos).
+2. Con la API en ejecución, abrir **Collection Runner** y ejecutar la colección completa **en orden** (6 carpetas, 38 peticiones y 52 pruebas automáticas; resultado esperado: **52 aprobadas, 0 fallidas**).
+   Antes de ejecutarla, haz un *Login ADMIN* si el token expiró (dura 15 min).
 3. La variable `baseUrl` es `http://localhost:8080`; los tokens e ids se guardan solos entre peticiones.
 
 ## 🗂️ Estructura del proyecto
@@ -312,3 +385,19 @@ src/main/java/com/biblioteca
 postman/           Colección con tests
 docs/              Diagrama de entidades
 ```
+
+## 🛠️ Solución de problemas
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `Unable to determine Dialect` / `Connection refused` | PostgreSQL apagado o no accesible | Iniciar el servicio de PostgreSQL (Windows: `services.msc` → *postgresql-x64-…*) |
+| `password authentication failed for user "postgres"` | Contraseña distinta a la que usa la app | Definir `DB_PASSWORD` con **tu** contraseña (Paso 2) y reiniciar la API |
+| `database "biblioteca" does not exist` | No se creó la base | `psql -U postgres -h localhost -c "CREATE DATABASE biblioteca;"` |
+| `Port 8080 was already in use` | Otra aplicación usa el puerto | Cerrar la otra instancia o definir `PORT=8081` |
+| `release version 17 not supported` / errores de compilación | JDK distinto de 17 | Instalar JDK 17 y comprobar `java -version` |
+| `No plugin found for prefix 'spring-boot'` | Comando ejecutado fuera de la carpeta con `pom.xml` | Entrar a la carpeta donde está `pom.xml` |
+| `ClassNotFoundException` con `mvn spring-boot:run` | Ruta con tildes/caracteres especiales | Usar `java -jar target/biblioteca-api-1.0.0.jar` o mover el proyecto a una ruta simple (`C:\proyectos\biblioteca-api`) |
+| `401 Unauthorized` en Swagger/Postman | Sin token o token expirado (15 min) | Repetir `POST /api/auth/login` y volver a autorizar |
+| `403 Forbidden` | El rol no tiene permiso (p. ej. USUARIO creando libros) | Iniciar sesión como ADMIN |
+| `404 Categoría/Libro/Usuario no encontrado con id: 0` | Se dejó el valor de ejemplo `0` | Usar un id real (consultar con los `GET`) |
+| `409` al crear un libro | ISBN duplicado | Usar otro ISBN (10 o 13 dígitos) |
+| Docker: `port is already allocated` (5432) | PostgreSQL local ocupa el puerto 5432 | Detener el PostgreSQL local o cambiar el puerto en `docker-compose.yml` |
